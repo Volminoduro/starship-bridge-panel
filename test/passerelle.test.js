@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import mdns from 'multicast-dns';
-import { demarrer } from '../src/pont.js';
+import { demarrer, normaliserHote } from '../src/pont.js';
 import { fauxJeu } from '../faux-jeu.js';
 import { phraseDans, phraseDuProfil } from '../src/windows.js';
 import { cartes, memeReseau, NOM } from '../src/reseau.js';
@@ -40,6 +40,17 @@ test('phrase, télémétrie, action, maintien, refus et reconnexion', async t =>
   assert.equal(jeu.recues.length, 2, 'un appui = une action envoyée');
   const port = jeu.port; c.recus.length = 0; jeu.fermer(); await c.attendre(m => m.lien === 'attente');
   jeu = await fauxJeu({ port, phrase: 'bonne' }); await c.attendre(m => m.lien === 'ok');
+});
+
+test('adresse du PC du jeu : saisie, mémorisée, effacée', async t => {
+  assert.equal(normaliserHote(' 192.168.1.20 '), '192.168.1.20:2942'); assert.equal(normaliserHote('mon-pc:3000'), 'mon-pc:3000'); assert.equal(normaliserHote(''), '');
+  for (const x of ['http://pc', 'a b', 'pc:99999', 'pc/chemin', 5]) assert.equal(normaliserHote(x), null, String(x));
+  const jeu = await fauxJeu({ port: 0 }); t.after(() => jeu.fermer()); const dossier = tmp();
+  const p = await lancer(t, { dossier }), c = client(`localhost:${p.port}`); await c.attendre(m => m.type === 'bienvenue');
+  c.dire({ type: 'phrase', valeur: 'demo' }); c.dire({ type: 'hote', valeur: 'pas valide' }); assert.equal((await c.attendre(m => m.type === 'hote')).ok, false);
+  c.dire({ type: 'hote', valeur: `127.0.0.1:${jeu.port}` }); await c.attendre(m => m.type === 'etat' && m.lien === 'ok');
+  const p2 = await lancer(t, { dossier }); await client(`localhost:${p2.port}`).attendre(m => m.lien === 'ok');
+  c.recus.length = 0; c.dire({ type: 'hote', valeur: '' }); await c.attendre(m => m.type === 'etat' && m.lien === 'attente' && m.hote === '');
 });
 
 test('phrase lue dans le profil du jeu', async t => {

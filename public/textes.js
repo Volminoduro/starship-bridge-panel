@@ -336,6 +336,15 @@ Si elle ne s’ouvre pas|If it does not open|
 ou scanne ce code avec la tablette.|or scan this code with the tablet.|
 Pour que l’écran reste allumé, allonge la mise en veille dans les réglages de la tablette.|To keep the screen on, extend the sleep delay in the tablet settings.|
 Phrase secrète|Passphrase|
+PC du jeu|Game PC|
+Adresse du PC du jeu|Game PC address|
+Enregistrer|Save|
+Adresse enregistrée|Address saved|
+Adresse non valide|Invalid address|
+Laisse vide si Star Citizen tourne sur ce PC. Sinon, indique l’adresse du PC du jeu.|Leave empty if Star Citizen runs on this PC. Otherwise enter the game PC address.|
+Dans le jeu, mets Local Services Access sur External. La connexion n’est pas chiffrée : réseau de confiance uniquement.|In the game, set Local Services Access to External. The connection is not encrypted: trusted networks only.|
+Dans le jeu, clique sur Game Telemetry Passphrase pour la copier, puis colle-la ici.|In the game, click Game Telemetry Passphrase to copy it, then paste it here.|
+Autorise un autre PC du réseau à se connecter|Lets another PC on the network connect|
 Passerelle la cherche seule dans le profil du jeu. Si elle ne la trouve pas, clique sur Game Telemetry Passphrase dans le jeu pour la copier, puis colle-la ici.|Passerelle looks for it in your game profile. If it is not found, click Game Telemetry Passphrase in the game to copy it, then paste it here.|
 Passerelle n’a pas trouvé la phrase secrète. Ouvre la page Passerelle sur le PC pour la coller.|Passerelle did not find the passphrase. Open the Passerelle page on the PC to paste it.|
 Connecter|Connect|

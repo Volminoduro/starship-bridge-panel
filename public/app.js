@@ -178,17 +178,24 @@ const ligne = (ok, t) => el('li', ok ? 'oui' : '', icone(ok ? 'check' : 'hourgla
 function pageDemarrage() {
   const co = E.lien === 'ok' || demo, l = el('button', 'lancer', icone('play'), el('span', '', L('Lancer Star Citizen'), el('small', '', L('Ouvre le launcher officiel sur le PC. Appuie ensuite sur Play dans le launcher.'))));
   l.onclick = () => envoyer({ type: 'lancer' });
-  const options = [['Game Telemetry', 'Yes', 'Envoie l’état du jeu à Passerelle'], ['Game Telemetry Actions', 'Yes', 'Autorise les boutons à agir'], ['Local Services Access', 'Local Only', 'Garde l’accès limité au PC (valeur par défaut)']];
+  const options = [['Game Telemetry', 'Yes', 'Envoie l’état du jeu à Passerelle'], ['Game Telemetry Actions', 'Yes', 'Autorise les boutons à agir'], ['Local Services Access', ...(E.distant ? ['External', 'Autorise un autre PC du réseau à se connecter'] : ['Local Only', 'Garde l’accès limité au PC (valeur par défaut)'])]];
   const s = [el('h2', '', L('Démarrage'))];
-  if (!E.jeuOuvert || demo) s.push(l);
+  if ((!E.jeuOuvert && !E.distant && E.lien !== 'ok') || demo) s.push(l);
   const v = el('div', 'volets');
   if (/phrase/.test(E.lien) || phraseVoulue) {
     if (pc) {
       const i = el('input'); Object.assign(i, { id: 'secret', type: 'password', autocomplete: 'off', maxLength: 128, required: true }); i.setAttribute('aria-label', L('Phrase secrète'));
       const f = el('form', 'rang', i, el('button', 'bt fort', L('Connecter')));
       f.onsubmit = e => { e.preventDefault(); envoyer({ type: 'phrase', valeur: i.value.trim() }); i.value = ''; phraseVoulue = false; };
-      v.append(volet('Phrase secrète', 'large', el('p', '', L('Passerelle la cherche seule dans le profil du jeu. Si elle ne la trouve pas, clique sur Game Telemetry Passphrase dans le jeu pour la copier, puis colle-la ici.')), f));
+      v.append(volet('Phrase secrète', 'large', el('p', '', L(E.distant ? 'Dans le jeu, clique sur Game Telemetry Passphrase pour la copier, puis colle-la ici.' : 'Passerelle la cherche seule dans le profil du jeu. Si elle ne la trouve pas, clique sur Game Telemetry Passphrase dans le jeu pour la copier, puis colle-la ici.')), f));
     } else v.append(volet('Phrase secrète', 'large', el('p', '', L('Passerelle n’a pas trouvé la phrase secrète. Ouvre la page Passerelle sur le PC pour la coller.'))));
+  }
+  if (pc) {
+    const i = el('input'); Object.assign(i, { id: 'hote', type: 'text', value: E.hote ?? '', maxLength: 260, placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false }); i.setAttribute('aria-label', L('Adresse du PC du jeu'));
+    const f = el('form', 'rang', i, el('button', 'bt fort', L('Enregistrer')));
+    f.onsubmit = e => { e.preventDefault(); i.blur(); envoyer({ type: 'hote', valeur: i.value }); };
+    v.append(volet('PC du jeu', 'large', el('p', '', L('Laisse vide si Star Citizen tourne sur ce PC. Sinon, indique l’adresse du PC du jeu.')), f,
+      E.distant ? el('p', '', L('Dans le jeu, mets Local Services Access sur External. La connexion n’est pas chiffrée : réseau de confiance uniquement.')) : null));
   }
   v.append(
     volet('État', '', el('ul', 'verif', ligne(E.lien !== 'coupe', 'Passerelle tourne sur le PC'), ligne(E.jeuOuvert || co, 'Le jeu est ouvert'), ligne(co, 'La télémétrie est connectée'), ligne(co && dispo?.size, 'Les actions sont autorisées'))),
@@ -262,7 +269,8 @@ function etat(n) {
   const avant = JSON.stringify(E); E = n; if (JSON.stringify(E) === avant) return;
   if (E.lien !== 'ok' && E.lien !== 'demo') { V = null; dispo = null; instruments(); }
   // Ne pas redessiner pendant la saisie de la phrase secrète.
-  if (document.activeElement?.id === 'secret' && /phrase/.test(E.lien)) entete(); else dessiner();
+  const saisie = document.activeElement?.id;
+  if (saisie === 'hote' || (saisie === 'secret' && /phrase/.test(E.lien))) entete(); else dessiner();
   voile();
 }
 const montrer = v => { V = v; verifier(); rafraichir(); instruments(); };
@@ -285,6 +293,7 @@ function modePont(version) {
   const recevoir = {
     bienvenue: m => { pc = m.pc; }, etat: m => { const { type, ...x } = m; etat(x); }, vue: m => montrer(m.vue), actions: m => recevoirActions(m.actions), resultat: m => resultat(m.id, m.status),
     autorisation: () => etat({ lien: 'autorisation' }), jeton: m => memoire('jeton', m.jeton), qr: m => { qr = m.qr; dessiner(); }, demandes: m => { demandes = m.liste; voile(); }, appareils: m => { appareils = m.liste; if (onglet === 'Réglages') dessiner(); },
+    hote: m => dire(L(m.ok ? 'Adresse enregistrée' : 'Adresse non valide'), m.ok),
     lance: m => dire(L(m.ok ? 'Launcher ouvert sur le PC' : 'Launcher introuvable sur le PC'), m.ok),
   };
   const ouvre = () => {

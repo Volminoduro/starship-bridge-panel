@@ -25,7 +25,7 @@ export function reglages(dossier = process.env.PASSERELLE_DATA ?? path.join(proc
   const f = path.join(dossier, 'reglages.json');
   let v = {}; try { v = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { /* premier lancement */ }
   return {
-    phrase: typeof v.phrase === 'string' ? v.phrase : '', appareils: Array.isArray(v.appareils) ? v.appareils : [],
-    garder() { fs.mkdirSync(dossier, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify({ phrase: this.phrase, appareils: this.appareils }, null, 2), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); },
+    phrase: typeof v.phrase === 'string' ? v.phrase : '', hote: typeof v.hote === 'string' ? v.hote : '', appareils: Array.isArray(v.appareils) ? v.appareils : [],
+    garder() { fs.mkdirSync(dossier, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify({ phrase: this.phrase, hote: this.hote, appareils: this.appareils }, null, 2), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); },
   };
 }

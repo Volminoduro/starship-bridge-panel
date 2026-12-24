@@ -11,14 +11,23 @@ import * as windows from './windows.js';
 import { vue } from '../public/vue.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+// « 192.168.1.20 » ou « nom:port ». Vide : le jeu est sur ce PC. null : saisie refusée.
+export function normaliserHote(v) {
+  if (typeof v !== 'string') return null;
+  const t = v.trim(); if (!t) return '';
+  const m = /^([a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)(?::(\d{1,5}))?$/i.exec(t), port = +(m?.[2] ?? 2942);
+  return m && port >= 1 && port <= 65535 ? `${m[1]}:${port}` : null;
+}
 const empreinte = j => crypto.createHash('sha256').update(j).digest('hex');
 const appareil = ua => [/iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac / iPad' : /Windows/.test(ua) ? 'Windows' : '?', /Firefox/.test(ua) ? 'Firefox' : /Edg/.test(ua) ? 'Edge' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''].filter(Boolean).join(', ');
 
 export async function demarrer({ ports = [80, 4710], adresseJeu = '127.0.0.1:2942', dossier, mdns = true, sys = windows, surMaj } = {}) {
   const conf = reglages(dossier); let maj = null, jeuOuvert = null, launcher = null, derniere = 0;
-  const jeu = new Jeu(adresseJeu, () => { let p = null; try { p = sys.phraseDuProfil(); } catch { /* profil illisible */ } return [conf.phrase, p]; });
+  const cible = () => conf.hote || adresseJeu, distant = () => !/^(127\.0\.0\.1|localhost)(:|$)/i.test(cible());
+  // Jeu sur un autre PC : le profil local ne concerne pas ce jeu, sa phrase n'est pas envoyée.
+  const jeu = new Jeu(cible(), () => { let p = null; if (!distant()) try { p = sys.phraseDuProfil(); } catch { /* profil illisible */ } return [conf.phrase, p]; });
 
-  const port = () => web.address().port, suffixe = () => port() === 80 ? '' : ':' + port();
+  let numero; const port = () => numero ??= web.address().port, suffixe = () => port() === 80 ? '' : ':' + port();
   const hoteOk = h => [NOM, 'localhost', '127.0.0.1', ...cartes().map(c => c.address)].some(x => (h ?? '').toLowerCase() === x + suffixe());
   const web = http.createServer((q, r) => {
     if (!hoteOk(q.headers.host)) return r.writeHead(403).end();
@@ -40,7 +49,7 @@ export async function demarrer({ ports = [80, 4710], adresseJeu = '127.0.0.1:294
   const tous = (m, f = ws => ws.permis) => wss.clients.forEach(ws => f(ws) && dire(ws, m));
   const surPc = ws => ws.pc;
 
-  const etat = () => ({ type: 'etat', lien: jeu.lien, jeuOuvert, launcher: !!launcher, actions: jeu.actions?.length ?? null, version: VERSION, maj, adresse: `http://${NOM}${suffixe()}`, secours: principale() ? `http://${principale()}${suffixe()}` : null });
+  const etat = () => ({ type: 'etat', lien: jeu.lien, jeuOuvert, launcher: !!launcher, hote: conf.hote, distant: distant(), actions: jeu.actions?.length ?? null, version: VERSION, maj, adresse: `http://${NOM}${suffixe()}`, secours: principale() ? `http://${principale()}${suffixe()}` : null });
   const qr = () => { const u = etat().secours; if (!u) return null; const q = qrcode(0, 'M'); q.addData(u); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return { n, d }; };
   const demandes = () => tous({ type: 'demandes', liste: [...wss.clients].filter(w => w.attend).map(w => ({ id: w.id, nom: w.nom, ip: w.ip })) }, surPc);
   const appareils = () => tous({ type: 'appareils', liste: conf.appareils.map(a => ({ id: a.id, nom: a.nom, date: a.date })) }, surPc);
@@ -70,6 +79,10 @@ export async function demarrer({ ports = [80, 4710], adresseJeu = '127.0.0.1:294
       if (m.type === 'installer' && maj?.pret) return surMaj?.();
       if (!ws.pc) return;
       if (m.type === 'phrase' && typeof m.valeur === 'string' && windows.PHRASE_OK.test(m.valeur)) { conf.phrase = m.valeur; conf.garder(); jeu.nouvellePhrase(); }
+      if (m.type === 'hote') {
+        const h = normaliserHote(m.valeur); if (h === null) return dire(ws, { type: 'hote', ok: false });
+        conf.hote = h; conf.garder(); jeu.viser(cible()); jeuOuvert = null; tous(etat()); sonder(); return dire(ws, { type: 'hote', ok: true });
+      }
       const w = [...wss.clients].find(x => x.attend && x.id === m.id);
       if (m.type === 'autoriser' && w) {
         const jeton = crypto.randomBytes(32).toString('hex'); w.appareil = crypto.randomUUID();
@@ -95,7 +108,7 @@ export async function demarrer({ ports = [80, 4710], adresseJeu = '127.0.0.1:294
   web.on('error', () => {});
   const stopMdns = mdns ? annoncer() : () => {};
   const sonder = async () => {
-    const o = jeu.lien === 'ok' ? true : await sys.jeuOuvert(), l = await sys.trouverLauncher();
+    const o = jeu.lien === 'ok' ? true : distant() ? false : await sys.jeuOuvert(), l = distant() ? null : await sys.trouverLauncher();
     if (o !== jeuOuvert || l !== launcher) { jeuOuvert = o; launcher = l; tous(etat()); }
   };
   sonder(); const t = setInterval(sonder, 8000);

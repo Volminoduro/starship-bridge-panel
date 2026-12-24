@@ -15,6 +15,10 @@ This project is unofficial and independent. It is neither endorsed nor supported
 
 Si le port 80 est pris, l'adresse devient `http://passerelle.local:4710`. Certaines box ou tablettes anciennes ne gèrent pas les adresses `.local` : l'onglet Démarrage affiche alors une adresse de secours et un QR code.
 
+## Jeu sur un autre PC
+
+Sur le PC de Passerelle, onglet Démarrage, champ « PC du jeu » : saisir l'adresse du PC de jeu et la phrase secrète. Dans le jeu, mettre Local Services Access sur External. La connexion n'est pas chiffrée. Laisser le champ vide quand tout est sur le même PC.
+
 ## Limites
 
 - Le tir et le pilotage direct ne figurent pas dans les actions officielles.

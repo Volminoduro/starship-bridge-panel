@@ -14,7 +14,13 @@ export function service() {
 // phrases() rend les phrases possibles, par ordre de préférence.
 export class Jeu extends EventEmitter {
   lien = 'attente'; actions = null; contrat; #refusees = new Set(); #flux; #timer; #ferme = false; #phrase = ''; #client; #phrases;
-  constructor(adresse, phrases) { super(); this.#phrases = phrases; this.#client = new (service())(adresse, grpc.credentials.createInsecure()); }
+  constructor(adresse, phrases) { super(); this.#phrases = phrases; this.#client = this.#creer(adresse); }
+  #creer(adresse) { return new (service())(adresse, grpc.credentials.createInsecure(), { 'grpc.enable_http_proxy': 0 }); }
+  // Change de PC de jeu sans redémarrer.
+  viser(adresse) {
+    const vieux = this.#flux; this.#flux = null; vieux?.cancel(); this.#client.close(); this.#client = this.#creer(adresse);
+    this.actions = null; this.contrat = undefined; this.#etat('attente'); this.nouvellePhrase();
+  }
   #meta() { const m = new grpc.Metadata(); m.set('authorization', `Bearer ${this.#phrase}`); return m; }
   #etat(x) { if (x !== this.lien) { this.lien = x; this.emit('lien', x); } }
   #plusTard(ms) { clearTimeout(this.#timer); if (!this.#ferme) this.#timer = setTimeout(() => this.connecter(), ms); }
