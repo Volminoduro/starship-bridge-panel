@@ -1,0 +1,30 @@
+{
+  "name": "passerelle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pupitre tactile non officiel, compatible avec Star Citizen",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "faux-jeu": "node faux-jeu.js",
+    "test": "node --test",
+    "icones": "node outils/icones.js",
+    "build": "node outils/construire.js",
+    "essai-exe": "node outils/essai-exe.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "multicast-dns": "^7.2.5",
+    "qrcode-generator": "^2.0.4",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "lucide-static": "^1.96.0",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

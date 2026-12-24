@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Passerelle</title>
+<meta name="claude:search" content="Pupitre de commande tactile non officiel pour Star Citizen, pensé pour tablette, en français et en anglais. Chaque bouton à icône s'ouvre sur d'autres boutons : vol, énergie, navigation, combat, métiers, vaisseau, personnage, archives. Un cadran montre vitesse, cap et boucliers. Quatre ambiances de couleurs. Autres noms : button deck, cockpit panel, Stream Deck web.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Passerelle"><meta name="theme-color" content="#1d0a10">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Passerelle</h1>
+  <button id="majbouton" hidden></button>
+  <p id="lien" role="status">Connexion…</p>
+</header>
+<nav id="rail"></nav>
+<main id="pupitre"></main>
+<aside id="bord">
+  <svg id="cadran" viewBox="-160 -160 320 320" role="img">
+    <circle r="158" fill="var(--creux)"/>
+    <g id="rose"></g>
+    <path d="M0-122 8-108H-8Z" fill="var(--ivoire)"/>
+    <g id="faces" fill="none" stroke-width="13"></g>
+    <text id="valeur" y="14">–</text><text id="unite" y="40"></text><text id="cap" y="-42"></text>
+  </svg>
+  <div id="jauges"></div>
+  <dl id="infos"></dl>
+</aside>
+<div id="voile" hidden></div>
+<p id="message" role="status" aria-live="polite"></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

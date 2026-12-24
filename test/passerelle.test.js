@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import WebSocket from 'ws';
+import mdns from 'multicast-dns';
+import { demarrer } from '../src/pont.js';
+import { fauxJeu } from '../faux-jeu.js';
+import { phraseDans, phraseDuProfil } from '../src/windows.js';
+import { cartes, memeReseau, NOM } from '../src/reseau.js';
+import { chercher, installer, plusRecent } from '../src/maj.js';
+import { catalogue, feuilles } from '../public/catalogue.js';
+import { archives } from '../public/archives.js';
+import { TEXTES } from '../public/textes.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'passerelle-'));
+const sys = (p = null) => ({ phraseDuProfil: () => p, jeuOuvert: async () => false, trouverLauncher: async () => 'x', ouvrirLauncher: async () => true });
+const lancer = (t, o) => demarrer({ ports: [0], mdns: false, dossier: tmp(), sys: sys(), adresseJeu: '127.0.0.1:1', ...o }).then(p => { t.after(() => p.fermer()); return p; });
+function client(hote, { origin = `http://${hote}`, jeton } = {}) {
+  const ws = new WebSocket(`ws://${hote}/`, { origin }), recus = []; ws.on('message', d => recus.push(JSON.parse(d))); ws.on('error', () => {}); ws.on('open', () => ws.send(JSON.stringify({ type: 'bonjour', jeton })));
+  const attendre = async f => { for (let i = 0; i < 200; i++) { const m = recus.find(f); if (m) return m; await new Promise(r => setTimeout(r, 40)); } throw new Error('délai dépassé'); };
+  return { ws, recus, attendre, dire: m => ws.send(JSON.stringify(m)) };
+}
+
+test('phrase, télémétrie, action, maintien, refus et reconnexion', async t => {
+  let jeu = await fauxJeu({ port: 0, phrase: 'bonne' }); t.after(() => jeu.fermer());
+  const p = await lancer(t, { adresseJeu: `127.0.0.1:${jeu.port}` }), c = client(`localhost:${p.port}`);
+  await c.attendre(m => m.lien === 'sans-phrase');
+  c.dire({ type: 'phrase', valeur: 'mauvaise' }); await c.attendre(m => m.lien === 'phrase-refusee');
+  c.dire({ type: 'phrase', valeur: 'bonne' }); await c.attendre(m => m.lien === 'ok');
+  assert.ok((await c.attendre(m => m.type === 'actions')).actions.length > 180);
+  assert.equal((await c.attendre(m => m.type === 'vue')).vue.contrat.titre, 'Livraison de démonstration');
+  const agir = async (id, action, ms) => { c.dire({ type: 'agir', id, action, ms }); return (await c.attendre(m => m.id === id)).status; };
+  assert.equal(await agir(1, 'v_lights'), 'OK'); await c.attendre(m => m.type === 'vue' && m.vue.s.lights === false);
+  assert.equal(await agir(2, 'v_invoke_ping', 3000), 'OK'); assert.equal(jeu.recues.at(-1).hold_ms, 3000);
+  assert.equal(await agir(3, 'v_lights', 500), 'HOLD_NOT_ALLOWED'); assert.equal(await agir(4, 'inconnue'), 'UNKNOWN_ACTION');
+  assert.equal(jeu.recues.length, 2, 'un appui = une action envoyée');
+  const port = jeu.port; c.recus.length = 0; jeu.fermer(); await c.attendre(m => m.lien === 'attente');
+  jeu = await fauxJeu({ port, phrase: 'bonne' }); await c.attendre(m => m.lien === 'ok');
+});
+
+test('phrase lue dans le profil du jeu', async t => {
+  const r = tmp(), d = path.join(r, 'USER', 'Client', '0', 'Profiles', 'default'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'attributes.xml'), '<Attributes><Attr name="Autre" value="1"/><Attr name="GameTelemetryPassphrase" value="a&amp;b c"/></Attributes>');
+  assert.equal(phraseDuProfil([r]), 'a&b c'); assert.equal(phraseDans('<Attr name="GameTelemetryPassphrase" value=""/>'), null);
+  const jeu = await fauxJeu({ port: 0, phrase: 'a&b c' }); t.after(() => jeu.fermer());
+  const p = await lancer(t, { adresseJeu: `127.0.0.1:${jeu.port}`, sys: sys('a&b c') });
+  await client(`localhost:${p.port}`).attendre(m => m.lien === 'ok');
+});
+
+test('tablette : autorisation une fois, puis reconnue, puis retirée', async t => {
+  const p = await lancer(t, {}), hote = `${cartes()[0].address}:${p.port}`, pc = client(`localhost:${p.port}`), tab = client(hote);
+  await tab.attendre(m => m.type === 'autorisation');
+  tab.dire({ type: 'agir', id: 9, action: 'v_lights' }); tab.dire({ type: 'phrase', valeur: 'pirate' });
+  const d = await pc.attendre(m => m.type === 'demandes' && m.liste.length); assert.deepEqual(tab.recus.map(m => m.type), ['autorisation']);
+  pc.dire({ type: 'autoriser', id: d.liste[0].id }); const { jeton } = await tab.attendre(m => m.type === 'jeton');
+  assert.equal((await tab.attendre(m => m.type === 'bienvenue')).pc, false); tab.ws.close();
+  const b = client(hote, { jeton }); await b.attendre(m => m.type === 'bienvenue');
+  const a = await pc.attendre(m => m.type === 'appareils' && m.liste.length); const ferme = new Promise(ok => b.ws.on('close', ok));
+  pc.dire({ type: 'oublier', id: a.liste[0].id }); assert.equal(await ferme, 4003);
+  await client(hote, { jeton }).attendre(m => m.type === 'autorisation');
+});
+
+test('un autre site ou un autre nom de domaine est refusé', async t => {
+  const p = await lancer(t, {}); const { ws } = client(`localhost:${p.port}`, { origin: 'http://exemple.test' });
+  await assert.rejects(new Promise((ok, ko) => { ws.on('open', ok); ws.on('error', ko); }), /403/);
+  const code = (chemin, host) => new Promise(ok => http.get({ port: p.port, path: chemin, headers: host ? { host } : {} }, r => { r.resume(); ok(r.statusCode); }));
+  assert.equal(await code('/', 'exemple.test'), 403); assert.equal(await code('/', `${NOM}:${p.port}`), 200);
+  assert.equal(await code('/..%2f..%2fpackage.json'), 404); assert.equal(await code('/%5c..%5cpackage.json'), 404);
+});
+
+test('passerelle.local répond sur le réseau', async t => {
+  assert.ok(memeReseau('192.168.1.5', '192.168.1.200', '255.255.255.0')); assert.ok(!memeReseau('192.168.1.5', '192.168.2.5', '255.255.255.0'));
+  await lancer(t, { mdns: true }); const m = mdns({ interface: cartes()[0].address, bind: '0.0.0.0' }); t.after(() => m.destroy());
+  const ip = await new Promise((ok, ko) => { m.on('response', r => { const a = r.answers.find(x => x.name === NOM && x.type === 'A'); if (a) ok(a.data); }); m.query(NOM, 'A'); setTimeout(ko, 4000, new Error('aucune réponse')); });
+  assert.ok(cartes().some(c => c.address === ip));
+});
+
+test('mise à jour : version, empreinte et retour en arrière', async t => {
+  assert.ok(plusRecent('v1.10.0', '1.9.9')); assert.ok(!plusRecent('v1.0.0', '1.0.0')); assert.ok(!plusRecent('n’importe', '1.0.0'));
+  const neuf = Buffer.from('nouvelle version'), sha = crypto.createHash('sha256').update(neuf).digest('hex'); let base;
+  const s = http.createServer((q, r) => q.url.endsWith('/latest') ? r.end(JSON.stringify({ tag_name: 'v9.0.0', assets: [{ name: 'Passerelle.exe', digest: 'sha256:' + sha, browser_download_url: `${base}/moi/app/releases/download/v9.0.0/Passerelle.exe` }] })) : r.end(neuf));
+  await new Promise(ok => s.listen(0, ok)); t.after(() => { s.close(); s.closeAllConnections(); }); base = `http://localhost:${s.address().port}`;
+  const n = await chercher('moi/app', '1.0.0', { api: base, site: base }); assert.equal(n.version, '9.0.0');
+  assert.equal(await chercher('moi/app', '1.0.0', { api: base }), null, 'adresse hors GitHub refusée');
+  const exe = path.join(tmp(), 'Passerelle.exe'); fs.writeFileSync(exe, 'ancienne');
+  await assert.rejects(installer({ ...n, sha: '0'.repeat(64) }, exe), /empreinte/); assert.equal(fs.readFileSync(exe, 'utf8'), 'ancienne');
+  await installer(n, exe); assert.equal(fs.readFileSync(exe, 'utf8'), 'nouvelle version');
+});
+
+test('chaque bouton a un texte anglais et une icône', () => {
+  const voir = n => { assert.ok(TEXTES[n.t]?.en && TEXTES[n.t]?.icone, n.t); (n.k ?? []).forEach(voir); }; [...catalogue, archives].forEach(voir);
+  assert.equal(new Set(feuilles().map(n => n.a)).size, 193);
+  const source = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  for (const [, , s] of source.matchAll(/\bL\((['"])(.+?)\1\)/g)) assert.ok(TEXTES[s], s);
+  for (const [, s] of source.matchAll(/volet\('([^']+)'/g)) assert.ok(TEXTES[s], s);
+  for (const x of Object.values(TEXTES)) assert.ok(x.en);
+});
