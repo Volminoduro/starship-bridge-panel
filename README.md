@@ -35,7 +35,7 @@ Si le port 80 est pris, l'adresse devient `http://passerelle.local:4710`. Certai
 Node.js 22 ou plus. `npm ci`, puis `npm start`. Sans le jeu : `npm run faux-jeu` dans un second terminal, phrase secrète `demo`.
 `npm test` lance les tests, `npm run build` fabrique l'exécutable, `npm run essai-exe` le vérifie.
 
-Chaque évolution de `main` fabrique un `.exe` de test (onglet Actions). Publier une version : changer `version` dans `package.json`, puis créer sur GitHub une release avec le tag correspondant, par exemple `v1.0.1`. La CI y ajoute `Passerelle.exe` en quelques minutes. L'app installée se met à jour depuis la dernière release après contrôle de l'empreinte SHA-256.
+Chaque évolution de `main` fabrique un `.exe` de test (onglet Actions). Publier une version : changer `version` dans `package.json` et ajouter la section correspondante dans `CHANGELOG.md`, puis créer sur GitHub une release avec le tag correspondant, par exemple `v1.0.1`. La CI y ajoute les notes de version et `Passerelle.exe` en quelques minutes. L'app installée se met à jour depuis la dernière release après contrôle de l'empreinte SHA-256.
 
 ## Licences
 

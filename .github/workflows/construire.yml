@@ -19,7 +19,10 @@ jobs:
       - name: Le tag correspond à la version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+        run: |
+          v=$(node -p "require('./package.json').version")
+          test "v$v" = "$GITHUB_REF_NAME"
+          grep -q "^## $v"$'\r\?$' CHANGELOG.md
       - run: npm run build
       - run: npm run essai-exe
       - uses: actions/upload-artifact@v7
@@ -31,12 +34,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with: { name: Passerelle }
       - name: Créer la release, ou compléter celle créée sur GitHub
         run: |
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --generate-notes
+          awk -v titre="## ${GITHUB_REF_NAME#v}" '{sub(/\r$/,"")} $0==titre{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --notes-file notes.md
           gh release upload "$GITHUB_REF_NAME" Passerelle.exe --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
