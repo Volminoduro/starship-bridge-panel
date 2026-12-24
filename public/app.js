@@ -4,6 +4,7 @@ import { archives, charger } from './archives.js';
 import { simulation, actions as actionsSim } from './simulation.js';
 import { TEXTES, L, choisirLangue, langueActive, region } from './textes.js';
 import { ICONES } from './icones.js';
+import * as R from './rappels.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, ...dans) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...dans.filter(x => x != null)); return e; };
@@ -44,6 +45,7 @@ const REPONSES = {
 };
 const DELAI = 4000;
 function agir(n) {
+  if (rappels.some(r => r.cle === cle(n))) { garderRappels(R.relancer(rappels, cle(n))); dessinerFavoris(); }
   const c = { id: ++num, n, t: Date.now(), avant: n.s ? V?.s[n.s] : undefined };
   attente.set(c.id, c); marquer(n.a, 'envoi'); envoyer({ type: 'agir', id: c.id, action: n.a, ms: n.ms });
   setTimeout(() => attente.get(c.id) === c && !c.recu && conclure(c, 'rate', REPONSES.SANS_REPONSE), 5000);
@@ -75,24 +77,94 @@ function marquer(a, cls) {
   marques.set(a, { cls, fin: cls === 'envoi' ? null : setTimeout(() => { marques.delete(a); rafraichir(); }, 1400) }); rafraichir();
 }
 
+// --- Accès rapide et rappels, mémorisés sur l'appareil
+const lireListe = k => { try { return JSON.parse(memoire(k) ?? '[]'); } catch { return []; } };
+let favoris = [].concat(lireListe('favoris')).filter(x => typeof x === 'string'), rappels = R.valides(lireListe('rappels'));
+let mode = null, vivantsF = [], signales = '';
+const cle = n => n.ms ? `${n.a}:${n.ms}` : n.a;
+const garderRappels = l => { rappels = l; memoire('rappels', JSON.stringify(l)); };
+function indexer() {
+  const carte = new Map();
+  const voir = (noeuds, herite) => noeuds.forEach(n => {
+    const ic = TEXTES[n.t]?.icone || herite;
+    if (n.a && !carte.has(cle(n))) carte.set(cle(n), { n, ic });
+    if (n.k) voir(n.a ? enfants(n) : n.k, ic);
+  });
+  voir([...catalogue, ...autres]); return carte;
+}
+const nomComplet = n => n.brut ? n.t : [n.parent, n.t].filter(Boolean).map(L).join(', ');
+// Seul un appui du joueur arrive ici. En mode choix, rien n'est envoyé au jeu.
+function choisir(n) {
+  const k = cle(n);
+  if (mode.min) { garderRappels(R.ajouter(rappels, k, mode.min)); mode = null; onglet = 'Rappels'; dire(`${nomComplet(n)} : ${L('rappel ajouté')}`); }
+  else { favoris = favoris.includes(k) ? favoris.filter(x => x !== k) : [...favoris, k]; memoire('favoris', JSON.stringify(favoris)); }
+  dessiner();
+}
+function appui(n, c, petit, nom) {
+  navigator.vibrate?.(15);
+  if (mode) return choisir(n);
+  if (dispo && !dispo.has(n.a)) return dire(`${nom} : ${L(REPONSES.UNKNOWN_ACTION)}`, false);
+  if (n.danger && !c.classList.contains('armee')) {
+    c.classList.add('armee'); petit.textContent = L('Appuie encore pour confirmer');
+    setTimeout(() => { c.classList.remove('armee'); petit.textContent = L('Deux appuis'); }, 3000); return;
+  }
+  if (n.danger) { c.classList.remove('armee'); petit.textContent = L('Deux appuis'); }
+  agir(n);
+}
+function mini({ n, ic }) {
+  const nom = nomComplet(n), petit = el('small', '', n.danger ? L('Deux appuis') : ''), b = el('button', 'titre', icone(ic), el('span', '', nom), petit);
+  const c = el('div', 'case mini' + (n.danger ? ' danger' : ''), b);
+  b.onclick = () => appui(n, c, petit, nom); vivantsF.push({ n: { ...n, muet: true, etatS: n.s }, c, b, petit }); return c;
+}
+function dessinerFavoris() {
+  const z = $('favoris'), x = z.scrollLeft, carte = indexer(); vivantsF = [];
+  z.setAttribute('aria-label', L('Accès rapide'));
+  if (mode) {
+    z.replaceChildren(el('p', 'consigne', L(mode.min ? 'Touche le bouton à rappeler.' : 'Touche les boutons à ajouter ou retirer.')), bt(mode.min ? 'x' : 'check', L(mode.min ? 'Annuler' : 'Terminé'), () => { mode = null; dessiner(); }, 'fort'),
+      ...(mode.min ? [] : favoris.map(k => carte.get(k)).filter(Boolean).map(mini)));
+  } else {
+    const dus = R.echus(rappels).filter(r => carte.has(r.cle));
+    z.replaceChildren(
+      ...dus.map(r => { const m = mini(carte.get(r.cle)); m.classList.add('du'); const p = bt('hourglass', L('Plus tard'), () => { garderRappels(R.relancer(rappels, r.cle)); dessinerFavoris(); }); return el('div', 'echu', m, p); }),
+      ...favoris.filter(k => !dus.some(r => r.cle === k)).map(k => carte.get(k)).filter(Boolean).map(mini),
+      bt('pencil', favoris.length ? L('Modifier') : L('Accès rapide'), () => { mode = {}; if (!categories().some(c => c.t === onglet)) onglet = 'Vol'; dessiner(); }));
+  }
+  z.scrollLeft = x; rafraichir();
+}
+// Chaque seconde : affiche les échéances. Aucune action n'est envoyée ici.
+setInterval(() => {
+  const dus = R.echus(rappels), s = dus.map(r => r.cle).join();
+  if (s !== signales) { if (dus.length > signales.split(',').filter(Boolean).length) navigator.vibrate?.([200, 100, 200]); signales = s; dessinerFavoris(); rail(); }
+  for (const e of document.querySelectorAll('[data-rappel]')) { const r = rappels.find(x => x.cle === e.dataset.rappel); if (r) e.textContent = r.prochain <= Date.now() ? L('À faire') : `${L('Dans')} ${R.reste(r)}`; }
+}, 1000);
+function pageRappels() {
+  const carte = indexer();
+  const l = rappels.filter(r => carte.has(r.cle)).map(r => { const t = el('span', 'quand', r.prochain <= Date.now() ? L('À faire') : `${L('Dans')} ${R.reste(r)}`); t.dataset.rappel = r.cle;
+    return el('div', 'rang rappel', el('b', '', nomComplet(carte.get(r.cle).n)), el('span', '', `${L('Intervalle :')} ${r.min} min`), t, bt('trash-2', L('Supprimer'), () => { garderRappels(R.retirer(rappels, r.cle)); dessiner(); })); });
+  return [el('h2', '', L('Rappels')), el('div', 'volets',
+    volet('Ajouter un rappel', 'large', el('p', '', L('Un rappel ne déclenche rien : la tablette te prévient, et c’est toi qui appuies.')), el('p', '', L('Choisis d’abord l’intervalle, puis touche le bouton.')),
+      el('div', 'rang', ...R.INTERVALLES.map(min => bt('bell', `${min} min`, () => { mode = { min }; onglet = 'Vol'; dessiner(); })))),
+    volet('Rappels actifs', 'large', ...(l.length ? [...l, bt('x', L('Tout supprimer'), () => { garderRappels([]); dessiner(); })] : [el('p', '', L('Aucun rappel.'))])))];
+}
+
 // --- Boutons imbriqués
 let ouverts; try { ouverts = new Set(JSON.parse(memoire('ouverts2') ?? '[]')); } catch { ouverts = new Set(); }
 let onglet = memoire('onglet') ?? 'Démarrage', vivants = [];
 const categories = () => [...catalogue, archives, ...(autres.length ? [{ t: 'Autres actions', k: autres }] : [])];
 function rail() {
   $('rail').setAttribute('aria-label', L('Commandes'));
-  $('rail').replaceChildren(...[...categories().map(c => c.t), 'Démarrage', 'Réglages'].map(t => {
+  $('rail').replaceChildren(...[...categories().map(c => c.t), 'Rappels', 'Démarrage', 'Réglages'].map(t => {
     const b = el('button', '', icone(TEXTES[t].icone), el('span', '', L(t)));
     if (t === onglet) b.setAttribute('aria-current', 'page');
-    if (t === 'Démarrage' && /phrase/.test(E.lien)) b.classList.add('appel');
+    if ((t === 'Démarrage' && /phrase/.test(E.lien)) || (t === 'Rappels' && R.echus(rappels).length)) b.classList.add('appel');
     b.onclick = () => { onglet = t; memoire('onglet', t); dessiner(); $('pupitre').scrollTop = 0; }; return b;
   }));
 }
 function dessiner() {
   vivants = []; document.documentElement.lang = langueActive(); rail();
   const z = $('pupitre'), y = z.scrollTop, c = categories().find(x => x.t === onglet);
-  z.replaceChildren(...(c ? [el('h2', '', L(c.t)), grille(c.k, c.t + '/', c.t)] : onglet === 'Réglages' ? pageReglages() : pageDemarrage()));
-  z.scrollTop = y; rafraichir(); entete();
+  z.replaceChildren(...(c ? [el('h2', '', L(c.t)), grille(c.k, c.t + '/', c.t)] : onglet === 'Réglages' ? pageReglages() : onglet === 'Rappels' ? pageRappels() : pageDemarrage()));
+  z.scrollTop = y; dessinerFavoris(); entete();
 }
 function ouvrir(chemin, freres) {
   const deja = ouverts.has(chemin);
@@ -127,15 +199,8 @@ function bouton(n, chemin, freres, parent) {
     b.dataset.ouvre = chemin; b.setAttribute('aria-expanded', 'false'); b.onclick = () => ouvrir(chemin, freres); return c;
   }
   if (n.danger) { c.classList.add('danger'); petit.textContent = L('Deux appuis'); }
-  let arme;
-  const desarmer = () => { clearTimeout(arme); arme = null; c.classList.remove('armee'); petit.textContent = L('Deux appuis'); };
-  b.onclick = () => {
-    navigator.vibrate?.(15);
-    if (dispo && !dispo.has(n.a)) return dire(`${nom} : ${L(REPONSES.UNKNOWN_ACTION)}`, false);
-    if (n.danger && !arme) { c.classList.add('armee'); petit.textContent = L('Appuie encore pour confirmer'); arme = setTimeout(desarmer, 3000); return; }
-    if (n.danger) desarmer();
-    agir(n);
-  };
+  b.onclick = () => appui(n, c, petit, nom);
+  if (mode && !mode.min && favoris.includes(cle(n))) c.classList.add('choisi');
   if (n.k) {
     c.classList.add('dedans');
     const p = el('button', 'plus', icone('layout-grid')); p.setAttribute('aria-label', `${L('Autres boutons :')} ${nom}`); p.setAttribute('aria-expanded', 'false');
@@ -144,9 +209,10 @@ function bouton(n, chemin, freres, parent) {
   vivants.push({ n, c, b, petit }); return c;
 }
 function rafraichir() {
-  for (const { n, c, b, petit } of vivants) {
+  for (const { n, c, b, petit } of [...vivants, ...vivantsF]) {
     c.classList.toggle('absente', !!dispo?.size && !dispo.has(n.a));
     const m = marques.get(n.a)?.cls; for (const x of ['envoi', 'fait', 'rate']) c.classList.toggle(x, m === x);
+    if (n.etatS && n.veut === undefined) c.classList.toggle('allumee', V?.s[n.etatS] === true);
     if (!n.s || n.muet) continue;
     const e = V?.s[n.s], t = e == null ? '' : L(e ? 'Actif' : 'Inactif'); c.classList.toggle('allumee', e === true);
     if (petit.textContent !== t) petit.textContent = t;
@@ -263,7 +329,7 @@ function entete() {
 function voile() {
   const v = $('voile'), d = demandes[0]; v.hidden = !(d || E.lien === 'autorisation' || E.lien === 'refus');
   if (d) v.replaceChildren(el('div', '', el('h2', '', L('Un appareil demande l’accès')), el('p', '', `${d.nom} (${d.ip})`), el('div', 'rang', bt('check', L('Autoriser'), () => envoyer({ type: 'autoriser', id: d.id }), 'fort'), bt('x', L('Refuser'), () => envoyer({ type: 'refuser', id: d.id })))));
-  else if (E.lien === 'autorisation') v.replaceChildren(el('div', '', el('h2', '', L('Va sur le PC et appuie sur Autoriser dans la page Passerelle.')), el('p', '', L('Tu n’auras à le faire qu’une fois pour cet appareil.'))));
+  else if (E.lien === 'autorisation') v.replaceChildren(el('div', '', el('h2', '', L('Sur l’ordinateur qui fait tourner Passerelle, ouvre la page « localhost » et appuie sur Autoriser.')), el('p', '', L('Tu n’auras à le faire qu’une fois pour cet appareil.'))));
 }
 function etat(n) {
   const avant = JSON.stringify(E); E = n; if (JSON.stringify(E) === avant) return;

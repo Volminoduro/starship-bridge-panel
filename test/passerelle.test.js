@@ -15,6 +15,7 @@ import { chercher, installer, plusRecent } from '../src/maj.js';
 import { catalogue, feuilles } from '../public/catalogue.js';
 import { archives } from '../public/archives.js';
 import { TEXTES } from '../public/textes.js';
+import * as R from '../public/rappels.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'passerelle-'));
 const sys = (p = null) => ({ phraseDuProfil: () => p, jeuOuvert: async () => false, trouverLauncher: async () => 'x', ouvrirLauncher: async () => true });
@@ -100,6 +101,16 @@ test('mise à jour : version, empreinte et retour en arrière', async t => {
   const exe = path.join(tmp(), 'Passerelle.exe'); fs.writeFileSync(exe, 'ancienne');
   await assert.rejects(installer({ ...n, sha: '0'.repeat(64) }, exe), /empreinte/); assert.equal(fs.readFileSync(exe, 'utf8'), 'ancienne');
   await installer(n, exe); assert.equal(fs.readFileSync(exe, 'utf8'), 'nouvelle version');
+});
+
+test('rappels : échéance, relance, suppression, aucun envoi', () => {
+  let l = R.ajouter([], 'v_lights', 2, 0);
+  assert.equal(R.echus(l, 119999).length, 0); assert.equal(R.echus(l, 120000).length, 1); assert.equal(R.reste(l[0], 30000), '1:30');
+  l = R.relancer(l, 'v_lights', 130000); assert.equal(R.echus(l, 130000).length, 0);
+  assert.equal(R.ajouter(l, 'v_lights', 5, 0).length, 1); assert.equal(R.retirer(l, 'v_lights').length, 0);
+  assert.deepEqual(R.valides([{ cle: 'x', min: 0.001, prochain: 0 }, null]), []);
+  const code = fs.readFileSync(new URL('../public/rappels.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!/fetch|WebSocket|envoyer|import /.test(code), 'le module des rappels ne doit rien pouvoir envoyer');
 });
 
 test('chaque bouton a un texte anglais et une icône', () => {

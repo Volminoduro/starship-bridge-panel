@@ -1,5 +1,15 @@
 # Notes de version
 
+## 1.2.0
+
+- Barre d'accès rapide : appuyer sur « Accès rapide » (puis « Modifier »), et toucher les boutons à ajouter ou retirer.
+- Rappels : onglet « Rappels », choisir un intervalle puis un bouton. La tablette vibre (si elle le peut) et met le bouton en évidence. Rien n'est envoyé au jeu sans un appui.
+- Message d'autorisation plus clair : il désigne l'ordinateur qui fait tourner Passerelle.
+- Accès rapide et rappels sont mémorisés sur chaque appareil.
+
+### English
+Quick access bar, and reminders that warn you without ever sending anything to the game.
+
 ## 1.1.0
 
 - Nouveau champ « PC du jeu » (onglet Démarrage, sur le PC de Passerelle) : Passerelle peut tourner sur un autre PC que le jeu, sans commande à taper.

@@ -19,6 +19,10 @@ Si le port 80 est pris, l'adresse devient `http://passerelle.local:4710`. Certai
 
 Sur le PC de Passerelle, onglet Démarrage, champ « PC du jeu » : saisir l'adresse du PC de jeu et la phrase secrète. Dans le jeu, mettre Local Services Access sur External. La connexion n'est pas chiffrée. Laisser le champ vide quand tout est sur le même PC.
 
+## Accès rapide et rappels
+
+La barre du haut garde les boutons choisis. Les rappels préviennent à intervalle régulier ; ils n'envoient rien au jeu, c'est le joueur qui appuie. Les deux sont mémorisés sur l'appareil.
+
 ## Limites
 
 - Le tir et le pilotage direct ne figurent pas dans les actions officielles.

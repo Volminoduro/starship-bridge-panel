@@ -337,6 +337,25 @@ ou scanne ce code avec la tablette.|or scan this code with the tablet.|
 Pour que l’écran reste allumé, allonge la mise en veille dans les réglages de la tablette.|To keep the screen on, extend the sleep delay in the tablet settings.|
 Phrase secrète|Passphrase|
 PC du jeu|Game PC|
+Rappels|Reminders|bell
+Accès rapide|Quick access|star
+Modifier|Edit|pencil
+Terminé|Done|check
+Annuler|Cancel|x
+Touche les boutons à ajouter ou retirer.|Tap buttons to add or remove them.|
+Touche le bouton à rappeler.|Tap the button you want to be reminded of.|
+rappel ajouté|reminder added|
+Ajouter un rappel|Add a reminder|
+Rappels actifs|Active reminders|
+Un rappel ne déclenche rien : la tablette te prévient, et c’est toi qui appuies.|A reminder triggers nothing: the tablet warns you and you press the button.|
+Choisis d’abord l’intervalle, puis touche le bouton.|Choose the interval first, then tap the button.|
+Intervalle :|Interval:|
+Dans|In|
+À faire|Due now|
+Supprimer|Delete|trash-2
+Tout supprimer|Delete all|
+Plus tard|Later|
+Aucun rappel.|No reminders.|
 Adresse du PC du jeu|Game PC address|
 Enregistrer|Save|
 Adresse enregistrée|Address saved|
@@ -365,7 +384,7 @@ Aucune commande pour l’instant.|No commands yet.|
 Un appareil demande l’accès|A device is asking for access|
 Autoriser|Allow|check
 Refuser|Deny|x
-Va sur le PC et appuie sur Autoriser dans la page Passerelle.|Go to the PC and press Allow on the Passerelle page.|
+Sur l’ordinateur qui fait tourner Passerelle, ouvre la page « localhost » et appuie sur Autoriser.|On the computer running Passerelle, open the “localhost” page and press Allow.|
 Tu n’auras à le faire qu’une fois pour cet appareil.|You only need to do this once for this device.|
 Accès refusé|Access denied|
 Autres boutons :|More buttons:|
