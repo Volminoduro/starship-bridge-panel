@@ -22,7 +22,7 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           test "v$v" = "$GITHUB_REF_NAME"
-          grep -q "^## $v"$'\r\?$' CHANGELOG.md
+          tr -d '\r' < CHANGELOG.md | grep -qx "## $v"
       - run: npm run build
       - run: npm run essai-exe
       - uses: actions/upload-artifact@v7
