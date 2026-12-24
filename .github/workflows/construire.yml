@@ -33,5 +33,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with: { name: Passerelle }
-      - run: gh release create "$GITHUB_REF_NAME" Passerelle.exe --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --generate-notes
-        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Créer la release, ou compléter celle créée sur GitHub
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" Passerelle.exe --repo "$GITHUB_REPOSITORY" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
