@@ -27,23 +27,32 @@ jobs:
       - run: npm run essai-exe
       - uses: actions/upload-artifact@v7
         with: { name: Passerelle, path: dist/Passerelle.exe, if-no-files-found: error }
+  # Publie la version de package.json si elle n'a pas encore de release (push sur main),
+  # ou complète la release d'un tag créé à la main.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: exe
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with: { name: Passerelle }
-      - name: Créer la release, ou compléter celle créée sur GitHub
+      - name: Publier la release
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --generate-notes
-          awk -v titre="## ${GITHUB_REF_NAME#v}" '{sub(/\r$/,"")} $0==titre{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
-          test -s notes.md
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Passerelle $GITHUB_REF_NAME" --notes-file notes.md
-          gh release upload "$GITHUB_REF_NAME" Passerelle.exe --repo "$GITHUB_REPOSITORY" --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
+          v=$(node -p "require('./package.json').version")
+          tag="v$v"
+          if [[ "$GITHUB_REF" == refs/heads/main ]] && gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -qx Passerelle.exe; then
+            echo "$tag est déjà publiée : rien à faire."
+            exit 0
+          fi
+          awk -v titre="## $v" '{sub(/\r$/,"")} $0==titre{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "Pas de section ## $v dans CHANGELOG.md"; exit 1; }
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Passerelle $tag" --notes-file notes.md
+          gh release upload "$tag" Passerelle.exe --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest --title "Passerelle $tag" --notes-file notes.md
