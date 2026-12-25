@@ -1,5 +1,15 @@
 # Notes de version
 
+## 1.3.0
+
+- Réglage d'affichage : Sombre, Clair ou Automatique (Réglages).
+- Onglet Démarrage refait : un guide en 6 étapes, une action à la fois, avec vérification en direct.
+- Deux montages guidés : Passerelle sur le PC du jeu, ou sur un autre ordinateur.
+- Aide « Un problème ? » classée par message affiché.
+
+### English
+Dark, light or automatic display. New step-by-step setup guide with live checks and troubleshooting.
+
 ## 1.2.0
 
 - Barre d'accès rapide : appuyer sur « Accès rapide » (puis « Modifier »), et toucher les boutons à ajouter ou retirer.

@@ -16,6 +16,7 @@ import { catalogue, feuilles } from '../public/catalogue.js';
 import { archives } from '../public/archives.js';
 import { TEXTES } from '../public/textes.js';
 import * as R from '../public/rappels.js';
+import { THEMES, CLES, ALERTE } from '../public/ambiances.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'passerelle-'));
 const sys = (p = null) => ({ phraseDuProfil: () => p, jeuOuvert: async () => false, trouverLauncher: async () => 'x', ouvrirLauncher: async () => true });
@@ -113,6 +114,16 @@ test('rappels : échéance, relance, suppression, aucun envoi', () => {
   assert.ok(!/fetch|WebSocket|envoyer|import /.test(code), 'le module des rappels ne doit rien pouvoir envoyer');
 });
 
+test('couleurs : contraste lisible dans les deux thèmes (4,5 pour 1)', () => {
+  const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  for (const [theme, liste] of Object.entries(THEMES)) for (const [nom, couleurs] of Object.entries(liste)) {
+    const c = Object.fromEntries(couleurs.split(' ').map((v, i) => [CLES[i], v])); c.alerte = ALERTE[theme];
+    for (const [texte, fond] of [['ivoire', 'fond'], ['ivoire', 'cadre'], ['ivoire', 'touche'], ['doux', 'fond'], ['doux', 'cadre'], ['doux', 'touche'], ['creux', 'ivoire'], ['creux', 'menthe'], ['creux', 'alerte']])
+      assert.ok(ratio(c[texte], c[fond]) >= 4.5, `${theme} ${nom} : ${texte} sur ${fond} = ${ratio(c[texte], c[fond]).toFixed(2)}`);
+  }
+});
+
 test('chaque bouton a un texte anglais et une icône', () => {
   const voir = n => { assert.ok(TEXTES[n.t]?.en && TEXTES[n.t]?.icone, n.t); (n.k ?? []).forEach(voir); }; [...catalogue, archives].forEach(voir);
   assert.equal(new Set(feuilles().map(n => n.a)).size, 193);
@@ -120,4 +131,7 @@ test('chaque bouton a un texte anglais et une icône', () => {
   for (const [, , s] of source.matchAll(/\bL\((['"])(.+?)\1\)/g)) assert.ok(TEXTES[s], s);
   for (const [, s] of source.matchAll(/volet\('([^']+)'/g)) assert.ok(TEXTES[s], s);
   for (const x of Object.values(TEXTES)) assert.ok(x.en);
+  // Tutoriel : chaque texte a ses deux langues.
+  const guide = fs.readFileSync(new URL('../public/tuto.js', import.meta.url), 'utf8');
+  assert.ok(guide.match(/\['[^'\n]+', '[^'\n]+'\]/g).length > 50);
 });

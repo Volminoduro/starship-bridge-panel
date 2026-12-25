@@ -1,5 +1,5 @@
 @font-face{font-family:Familjen;src:url(fonts/familjen.woff2) format("woff2");font-weight:400 700;font-display:swap}
-:root{color-scheme:dark;--fond:#2a1018;--creux:#1d0a10;--cadre:#421a27;--touche:#652b3c;--bord:#8d4a5c;--ivoire:#f8ead6;--doux:#d9b8b4;--menthe:#9adbcb;--alerte:#ffb54a}
+:root{color-scheme:dark;--ombre:var(--creux);--fond:#2a1018;--creux:#1d0a10;--cadre:#421a27;--touche:#652b3c;--bord:#8d4a5c;--ivoire:#f8ead6;--doux:#d9b8b4;--menthe:#9adbcb;--alerte:#ffb54a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}html{-webkit-text-size-adjust:100%}
@@ -77,4 +77,18 @@ input{flex:1 1 200px;min-height:48px;padding:0 14px;font:16px Familjen,sans-seri
 .echu{display:flex;gap:6px}.echu .bt{min-height:60px}.du{box-shadow:inset 0 0 0 3px var(--alerte),0 4px 0 var(--creux)}.du>.titre{background:var(--alerte);color:var(--creux)}
 .choisi{outline:3px dashed var(--ivoire);outline-offset:-6px}
 .rappel{justify-content:space-between;padding:8px 0;border-top:1px solid var(--bord)}.rappel b{flex:1 1 200px}.quand{font-variant-numeric:tabular-nums;min-width:90px}
+:root[data-theme=light]{color-scheme:light;--ombre:color-mix(in srgb,var(--bord) 55%,transparent)}
+.case{box-shadow:inset 0 0 0 1.5px var(--bord),0 4px 0 var(--ombre)}
+.guide{font-size:18px;line-height:1.55;scroll-margin-top:4px}.guide h3{font-size:24px;margin-bottom:12px}.guide ol:not(.progres){gap:14px;max-width:62ch;margin:0 0 14px}.guide p{max-width:62ch}
+.progres{display:flex;gap:8px;list-style:none;margin:0 0 6px;padding:0}.progres button{width:44px;height:44px;border-radius:4px 16px;background:var(--fond);box-shadow:inset 0 0 0 1.5px var(--bord);text-align:center}
+.progres button.passe{background:var(--touche)}.progres button[aria-current]{background:var(--ivoire);color:var(--creux);box-shadow:none}
+.compte{margin:0 0 2px;color:var(--doux);font-size:15px}
+.choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.bt.grand{min-height:76px;padding:12px 20px;font-size:19px;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}.bt.fort.grand{flex-direction:row;align-items:center;justify-content:flex-start;gap:12px}.bt.grand small{font-weight:400;font-size:15px}
+.commande{margin:8px 0;padding:10px 14px;background:var(--creux);border-radius:4px 14px;overflow-x:auto;user-select:all;-webkit-user-select:all;font-size:17px}
+.encadre{border:2px solid var(--alerte);border-radius:4px 18px;padding:10px 14px}
+.controle{display:flex;gap:10px;align-items:center;font-weight:600}.controle svg{padding:5px;width:32px;height:32px;border-radius:3px 9px;background:var(--fond)}.controle.oui svg{background:var(--menthe);color:var(--creux)}
+.saisie{display:grid;gap:6px;margin:0 0 14px}.saisie label{font-weight:600}
+.aides details{border-top:1px solid var(--bord);padding:4px 0}summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600}summary::before{content:"+";width:20px;font-size:22px}details[open]>summary::before{content:"–"}
+@media(max-width:640px){.progres{gap:4px}.progres button{width:100%}.progres li{flex:1}.guide{font-size:17px}}
+@media(max-width:430px){#rail button,#rail button *{font-size:10px;letter-spacing:-.02em;padding-inline:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

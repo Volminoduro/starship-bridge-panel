@@ -313,31 +313,12 @@ Ouvre le launcher officiel sur le PC. Appuie ensuite sur Play dans le launcher.|
 Launcher ouvert sur le PC|Launcher opened on the PC|
 Launcher introuvable sur le PC|Launcher not found on the PC|
 État|Status|
-Passerelle tourne sur le PC|Passerelle is running on the PC|
-Le jeu est ouvert|The game is open|
-La télémétrie est connectée|Telemetry is connected|
-Les actions sont autorisées|Actions are allowed|
-À régler dans le jeu, une seule fois|Set this in the game, once|
-Dans Star Citizen, ouvre Options, puis l’onglet Comms, FOIP, VR & Head Tracking, et descends tout en bas. Les noms ci-dessous sont ceux du jeu en anglais.|In Star Citizen, open Options, then the Comms, FOIP, VR & Head Tracking tab, and scroll to the end.|
-Option|Option|
-Valeur|Value|
-Rôle de l’option|What it does|
-Envoie l’état du jeu à Passerelle|Sends the game state to Passerelle|
-Autorise les boutons à agir|Lets the buttons act|
-Garde l’accès limité au PC (valeur par défaut)|Keeps access limited to the PC (default value)|
-À chaque partie|Every session|
-Ouvre Passerelle sur le PC et laisse sa fenêtre ouverte.|Open Passerelle on the PC and keep its window open.|
-Ouvre l’adresse ci-dessous sur la tablette, sur le même réseau.|Open the address below on the tablet, on the same network.|
-La première fois, appuie sur Autoriser dans la page ouverte sur le PC.|The first time, press Allow on the page open on the PC.|
-Appuie sur Lancer Star Citizen, puis sur Play dans le launcher.|Press Launch Star Citizen, then Play in the launcher.|
-Attends l’indication Jeu connecté en haut de l’écran.|Wait for Game connected at the top of the screen.|
-Adresse pour la tablette|Address for the tablet|
-Si elle ne s’ouvre pas|If it does not open|
-ou scanne ce code avec la tablette.|or scan this code with the tablet.|
-Pour que l’écran reste allumé, allonge la mise en veille dans les réglages de la tablette.|To keep the screen on, extend the sleep delay in the tablet settings.|
 Phrase secrète|Passphrase|
-PC du jeu|Game PC|
 Rappels|Reminders|bell
+Affichage|Display|
+Sombre|Dark|moon
+Clair|Light|sun
+Automatique|Automatic|monitor
 Accès rapide|Quick access|star
 Modifier|Edit|pencil
 Terminé|Done|check
@@ -356,17 +337,8 @@ Supprimer|Delete|trash-2
 Tout supprimer|Delete all|
 Plus tard|Later|
 Aucun rappel.|No reminders.|
-Adresse du PC du jeu|Game PC address|
-Enregistrer|Save|
 Adresse enregistrée|Address saved|
 Adresse non valide|Invalid address|
-Laisse vide si Star Citizen tourne sur ce PC. Sinon, indique l’adresse du PC du jeu.|Leave empty if Star Citizen runs on this PC. Otherwise enter the game PC address.|
-Dans le jeu, mets Local Services Access sur External. La connexion n’est pas chiffrée : réseau de confiance uniquement.|In the game, set Local Services Access to External. The connection is not encrypted: trusted networks only.|
-Dans le jeu, clique sur Game Telemetry Passphrase pour la copier, puis colle-la ici.|In the game, click Game Telemetry Passphrase to copy it, then paste it here.|
-Autorise un autre PC du réseau à se connecter|Lets another PC on the network connect|
-Passerelle la cherche seule dans le profil du jeu. Si elle ne la trouve pas, clique sur Game Telemetry Passphrase dans le jeu pour la copier, puis colle-la ici.|Passerelle looks for it in your game profile. If it is not found, click Game Telemetry Passphrase in the game to copy it, then paste it here.|
-Passerelle n’a pas trouvé la phrase secrète. Ouvre la page Passerelle sur le PC pour la coller.|Passerelle did not find the passphrase. Open the Passerelle page on the PC to paste it.|
-Connecter|Connect|
 Langue|Language|languages
 Ambiance|Colours|palette
 Plein écran|Full screen|maximize
@@ -376,7 +348,6 @@ Appareils autorisés|Allowed devices|
 Aucun appareil.|No devices.|
 Retirer|Remove|x
 Version|Version|
-Nouvelle version prête :|New version ready:|
 Installer et redémarrer|Install and restart|download
 Mise à jour impossible. Télécharge la nouvelle version à la main.|Update failed. Download the new version by hand.|
 Journal des commandes|Command log|
@@ -390,9 +361,6 @@ Accès refusé|Access denied|
 Autres boutons :|More buttons:|
 Projet non officiel et indépendant. Ni approuvé ni pris en charge par Roberts Space Industries ou Cloud Imperium Games. Données des archives :|Unofficial, independent project. Neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Archive data:|
 Bordeaux|Burgundy|palette
-Abysse|Abyss|palette
-Désert|Desert|palette
-Orage|Storm|palette
 Instruments|Instruments|
 Commandes|Controls|
 Vitesse, cap et boucliers|Speed, heading and shields|`;

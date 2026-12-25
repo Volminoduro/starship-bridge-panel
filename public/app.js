@@ -5,6 +5,8 @@ import { simulation, actions as actionsSim } from './simulation.js';
 import { TEXTES, L, choisirLangue, langueActive, region } from './textes.js';
 import { ICONES } from './icones.js';
 import * as R from './rappels.js';
+import { THEMES, CLES, ALERTE } from './ambiances.js';
+import { tuto } from './tuto.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, ...dans) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...dans.filter(x => x != null)); return e; };
@@ -18,19 +20,19 @@ let E = { lien: 'connexion' }, pc = false, demandes = [], appareils = [], qr = n
 const journal = [], attente = new Map();
 choisirLangue(memoire('langue') ?? (navigator.language?.startsWith('fr') ? 'fr' : 'en'));
 
-// Ambiances originales : fond, creux, cadre, touche, bord, doux, actif, mesure
-const AMBIANCES = {
-  Bordeaux: '#2a1018 #1d0a10 #421a27 #652b3c #8d4a5c #d9b8b4 #f8ead6 #9adbcb',
-  Abysse: '#0f2b33 #081c22 #17404a #22606b #3f8a94 #aed0d0 #fff1c9 #ff9e80',
-  Désert: '#3b2415 #26160c #573721 #7d5030 #a97849 #e6cbab #fdf3dc #8fd6e0',
-  Orage: '#25233a #181628 #393556 #544e7c #7c74aa #c9c4e4 #f3f7c4 #f7a8c4',
-};
-function ambiance(nom) {
-  if (!AMBIANCES[nom]) nom = 'Bordeaux';
-  AMBIANCES[nom].split(' ').forEach((c, i) => document.documentElement.style.setProperty('--' + ['fond', 'creux', 'cadre', 'touche', 'bord', 'doux', 'ivoire', 'menthe'][i], c));
-  memoire('ambiance', nom);
+// Couleurs : une ambiance, en version sombre ou claire.
+const systeme = matchMedia('(prefers-color-scheme: light)');
+let ambianceChoisie = THEMES.sombre[memoire('ambiance')] ? memoire('ambiance') : 'Bordeaux';
+let theme = ['sombre', 'clair', 'auto'].includes(memoire('theme')) ? memoire('theme') : 'sombre';
+function peindre() {
+  const t = theme === 'auto' ? (systeme.matches ? 'clair' : 'sombre') : theme, r = document.documentElement;
+  THEMES[t][ambianceChoisie].split(' ').forEach((c, i) => r.style.setProperty('--' + CLES[i], c));
+  r.style.setProperty('--alerte', ALERTE[t]); r.dataset.theme = t === 'clair' ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES[t][ambianceChoisie].split(' ')[0]);
 }
-ambiance(memoire('ambiance'));
+const ambiance = nom => { ambianceChoisie = nom; memoire('ambiance', nom); peindre(); };
+const choisirTheme = t => { theme = t; memoire('theme', t); peindre(); };
+systeme.addEventListener('change', peindre); peindre();
 
 let minuteur;
 function dire(texte, ok = true) {
@@ -69,7 +71,7 @@ function conclure(c, cls, texte) {
   attente.delete(c.id); marquer(c.n.a, cls);
   const t = c.n.parent ? `${L(c.n.parent)}, ${L(c.n.t)}` : L(c.n.t); dire(`${t} : ${L(texte)}`, cls === 'fait');
   journal.unshift({ quand: new Date(), nom: [c.n.parent, c.n.t], texte, ms: Date.now() - c.t }); journal.length = Math.min(journal.length, 50);
-  if (onglet === 'Réglages') dessiner();
+  if (onglet === 'Réglages' || onglet === 'Démarrage') dessiner();
 }
 const marques = new Map();
 function marquer(a, cls) {
@@ -240,47 +242,30 @@ function contenu(src, chemin, parent) {
 
 // --- Démarrage et réglages
 const volet = (titre, cls, ...x) => el('section', 'volet ' + (cls ?? ''), el('h3', '', L(titre)), ...x);
-const ligne = (ok, t) => el('li', ok ? 'oui' : '', icone(ok ? 'check' : 'hourglass'), el('span', '', L(t)));
+let etape = +memoire('etape') || 0, montage = memoire('montage');
+const allerA = i => { etape = i; memoire('etape', String(i)); dessiner(); const t = $('titre-etape'); t?.focus({ preventScroll: true }); t?.closest('.guide').scrollIntoView({ block: 'start' }); };
+function codeQr() {
+  if (!qr) return null;
+  const q = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  q.setAttribute('viewBox', `0 0 ${qr.n} ${qr.n}`); q.setAttribute('class', 'qr'); q.setAttribute('role', 'img'); q.setAttribute('aria-label', 'QR code'); p.setAttribute('d', qr.d); q.append(p); return q;
+}
 function pageDemarrage() {
-  const co = E.lien === 'ok' || demo, l = el('button', 'lancer', icone('play'), el('span', '', L('Lancer Star Citizen'), el('small', '', L('Ouvre le launcher officiel sur le PC. Appuie ensuite sur Play dans le launcher.'))));
-  l.onclick = () => envoyer({ type: 'lancer' });
-  const options = [['Game Telemetry', 'Yes', 'Envoie l’état du jeu à Passerelle'], ['Game Telemetry Actions', 'Yes', 'Autorise les boutons à agir'], ['Local Services Access', ...(E.distant ? ['External', 'Autorise un autre PC du réseau à se connecter'] : ['Local Only', 'Garde l’accès limité au PC (valeur par défaut)'])]];
   const s = [el('h2', '', L('Démarrage'))];
-  if ((!E.jeuOuvert && !E.distant && E.lien !== 'ok') || demo) s.push(l);
-  const v = el('div', 'volets');
-  if (/phrase/.test(E.lien) || phraseVoulue) {
-    if (pc) {
-      const i = el('input'); Object.assign(i, { id: 'secret', type: 'password', autocomplete: 'off', maxLength: 128, required: true }); i.setAttribute('aria-label', L('Phrase secrète'));
-      const f = el('form', 'rang', i, el('button', 'bt fort', L('Connecter')));
-      f.onsubmit = e => { e.preventDefault(); envoyer({ type: 'phrase', valeur: i.value.trim() }); i.value = ''; phraseVoulue = false; };
-      v.append(volet('Phrase secrète', 'large', el('p', '', L(E.distant ? 'Dans le jeu, clique sur Game Telemetry Passphrase pour la copier, puis colle-la ici.' : 'Passerelle la cherche seule dans le profil du jeu. Si elle ne la trouve pas, clique sur Game Telemetry Passphrase dans le jeu pour la copier, puis colle-la ici.')), f));
-    } else v.append(volet('Phrase secrète', 'large', el('p', '', L('Passerelle n’a pas trouvé la phrase secrète. Ouvre la page Passerelle sur le PC pour la coller.'))));
+  if ((!E.jeuOuvert && !E.distant && E.lien !== 'ok') || demo) {
+    const l = el('button', 'lancer', icone('play'), el('span', '', L('Lancer Star Citizen'), el('small', '', L('Ouvre le launcher officiel sur le PC. Appuie ensuite sur Play dans le launcher.'))));
+    l.onclick = () => envoyer({ type: 'lancer' }); s.push(l);
   }
-  if (pc) {
-    const i = el('input'); Object.assign(i, { id: 'hote', type: 'text', value: E.hote ?? '', maxLength: 260, placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false }); i.setAttribute('aria-label', L('Adresse du PC du jeu'));
-    const f = el('form', 'rang', i, el('button', 'bt fort', L('Enregistrer')));
-    f.onsubmit = e => { e.preventDefault(); i.blur(); envoyer({ type: 'hote', valeur: i.value }); };
-    v.append(volet('PC du jeu', 'large', el('p', '', L('Laisse vide si Star Citizen tourne sur ce PC. Sinon, indique l’adresse du PC du jeu.')), f,
-      E.distant ? el('p', '', L('Dans le jeu, mets Local Services Access sur External. La connexion n’est pas chiffrée : réseau de confiance uniquement.')) : null));
-  }
-  v.append(
-    volet('État', '', el('ul', 'verif', ligne(E.lien !== 'coupe', 'Passerelle tourne sur le PC'), ligne(E.jeuOuvert || co, 'Le jeu est ouvert'), ligne(co, 'La télémétrie est connectée'), ligne(co && dispo?.size, 'Les actions sont autorisées'))),
-    volet('À chaque partie', '', el('ol', '', ...['Ouvre Passerelle sur le PC et laisse sa fenêtre ouverte.', 'Ouvre l’adresse ci-dessous sur la tablette, sur le même réseau.', 'La première fois, appuie sur Autoriser dans la page ouverte sur le PC.', 'Appuie sur Lancer Star Citizen, puis sur Play dans le launcher.', 'Attends l’indication Jeu connecté en haut de l’écran.'].map(t => el('li', '', L(t))))),
-    volet('À régler dans le jeu, une seule fois', 'large', el('p', '', L('Dans Star Citizen, ouvre Options, puis l’onglet Comms, FOIP, VR & Head Tracking, et descends tout en bas. Les noms ci-dessous sont ceux du jeu en anglais.')),
-      el('table', '', el('tr', '', ...['Option', 'Valeur', 'Rôle de l’option'].map(t => el('th', '', L(t)))), ...options.map(([a, b, c]) => el('tr', '', el('td', '', a), el('td', '', el('b', '', b)), el('td', '', L(c)))))));
-  const ad = el('div', '', el('p', 'adresse', E.adresse ?? 'http://passerelle.local'));
-  if (E.secours) ad.append(el('p', '', `${L('Si elle ne s’ouvre pas')} : ${E.secours}`, qr ? ` ${L('ou scanne ce code avec la tablette.')}` : ''));
-  ad.append(el('p', '', L('Pour que l’écran reste allumé, allonge la mise en veille dans les réglages de la tablette.')));
-  const a = el('div', 'rang', ad); a.style.flexWrap = 'nowrap'; ad.style.flex = '1';
-  if (qr) { const q = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); q.setAttribute('viewBox', `0 0 ${qr.n} ${qr.n}`); q.setAttribute('class', 'qr'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', qr.d); q.append(p); a.append(q); }
-  v.append(volet('Adresse pour la tablette', 'large', a)); s.push(v); return s;
+  s.push(el('div', 'volets', ...tuto({ E, pc, demo, el, bt, icone, etape, journal, appareils, qr: codeQr(), montage: montage ?? (E.distant ? 'deux' : 'un'), allerA, agir, envoyer: m => envoyer(m),
+    choisirMontage: v => { montage = v; memoire('montage', v); allerA(1); }, finir: () => { onglet = 'Vol'; memoire('onglet', onglet); dessiner(); } })));
+  return s;
 }
 function pageReglages() {
   const choix = (ic, t, actif, f) => { const b = bt(ic, t, f); b.setAttribute('aria-pressed', actif); return b; };
   const v = el('div', 'volets',
     volet('Langue', '', el('div', 'rang', ...[['fr', 'Français'], ['en', 'English']].map(([c, t]) => choix('languages', t, langueActive() === c, () => { choisirLangue(c); memoire('langue', c); dessiner(); instruments(); })))),
     volet('Écran', '', el('div', 'rang', bt('maximize', L('Plein écran'), async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { dire(L('Plein écran impossible dans ce navigateur'), false); } }))),
-    volet('Ambiance', 'large', el('div', 'rang', ...Object.keys(AMBIANCES).map(t => choix('palette', L(t), memoire('ambiance') === t, () => { ambiance(t); dessiner(); })))));
+    volet('Affichage', 'large', el('div', 'rang', ...[['sombre', 'Sombre', 'moon'], ['clair', 'Clair', 'sun'], ['auto', 'Automatique', 'monitor']].map(([v, t, i]) => choix(i, L(t), theme === v, () => { choisirTheme(v); dessiner(); })))),
+    volet('Ambiance', 'large', el('div', 'rang', ...Object.keys(THEMES.sombre).map(t => choix('palette', L(t), ambianceChoisie === t, () => { ambiance(t); dessiner(); })))));
   if (pc) v.append(volet('Appareils autorisés', '', ...(appareils.length ? appareils.map(a => el('div', 'rang', el('span', '', `${a.nom}, ${new Date(a.date).toLocaleDateString(region())}`), bt('x', L('Retirer'), () => envoyer({ type: 'oublier', id: a.id })))) : [el('p', '', L('Aucun appareil.'))])));
   if (pc && !phraseVoulue && !/phrase/.test(E.lien)) v.append(volet('Phrase secrète', '', bt('key-round', L('Phrase secrète'), () => { phraseVoulue = true; onglet = 'Démarrage'; dessiner(); })));
   v.append(volet('Version', '', el('p', '', `Passerelle ${E.version ?? ''}`), E.maj?.erreur ? el('p', '', L('Mise à jour impossible. Télécharge la nouvelle version à la main.')) : null),
@@ -358,7 +343,7 @@ function modePont(version) {
   let ws;
   const recevoir = {
     bienvenue: m => { pc = m.pc; }, etat: m => { const { type, ...x } = m; etat(x); }, vue: m => montrer(m.vue), actions: m => recevoirActions(m.actions), resultat: m => resultat(m.id, m.status),
-    autorisation: () => etat({ lien: 'autorisation' }), jeton: m => memoire('jeton', m.jeton), qr: m => { qr = m.qr; dessiner(); }, demandes: m => { demandes = m.liste; voile(); }, appareils: m => { appareils = m.liste; if (onglet === 'Réglages') dessiner(); },
+    autorisation: () => etat({ lien: 'autorisation' }), jeton: m => memoire('jeton', m.jeton), qr: m => { qr = m.qr; dessiner(); }, demandes: m => { demandes = m.liste; voile(); }, appareils: m => { appareils = m.liste; if (onglet === 'Réglages' || onglet === 'Démarrage') dessiner(); },
     hote: m => dire(L(m.ok ? 'Adresse enregistrée' : 'Adresse non valide'), m.ok),
     lance: m => dire(L(m.ok ? 'Launcher ouvert sur le PC' : 'Launcher introuvable sur le PC'), m.ok),
   };
