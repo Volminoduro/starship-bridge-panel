@@ -17,7 +17,7 @@ racine.resolvePath = (_, f) => fs.existsSync(path.join(PROTO, f)) ? path.join(PR
 racine.loadSync('sc/game/telemetry/v1/api.proto', { keepCase: true });
 fs.writeFileSync('dist/proto.json', JSON.stringify(racine.toJSON()));
 
-const assets = { 'proto.json': 'dist/proto.json' };
+const assets = { 'proto.json': 'dist/proto.json', 'CHANGELOG.md': 'CHANGELOG.md' };
 for (const f of fs.readdirSync('public', { recursive: true, withFileTypes: true })) if (f.isFile()) { const p = path.posix.join(f.parentPath.replaceAll('\\', '/'), f.name); assets[p] = p; }
 fs.writeFileSync('dist/sea.json', JSON.stringify({ main: 'dist/app.cjs', output: 'dist/app.blob', disableExperimentalSEAWarning: true, assets }));
 execFileSync(process.execPath, ['--experimental-sea-config', 'dist/sea.json'], { stdio: 'inherit' });

@@ -348,6 +348,10 @@ Appareils autorisés|Allowed devices|
 Aucun appareil.|No devices.|
 Retirer|Remove|x
 Version|Version|
+Notes de version|Release notes|file-text
+Version installée|Installed version|check
+Notes de version indisponibles.|Release notes unavailable.|circle-alert
+Retour|Back|arrow-left
 Installer et redémarrer|Install and restart|download
 Mise à jour impossible. Télécharge la nouvelle version à la main.|Update failed. Download the new version by hand.|
 Journal des commandes|Command log|

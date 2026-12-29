@@ -14,7 +14,7 @@ const limite = setTimeout(() => { console.error('Délai dépassé'); p.kill(); p
 const url = 'http://localhost:4799'; let info;
 while (!info) { try { info = await (await fetch(url + '/pont.json')).json(); } catch { await new Promise(r => setTimeout(r, 300)); } }
 assert.equal(info.version, JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
-for (const f of ['/', '/app.js', '/icones.js', '/fonts/familjen.woff2']) assert.equal((await fetch(url + f)).status, 200, f);
+for (const f of ['/', '/app.js', '/icones.js', '/fonts/familjen.woff2', '/notes.md']) assert.equal((await fetch(url + f)).status, 200, f);
 const ws = new WebSocket('ws://localhost:4799/', { origin: url });
 await new Promise(ok => ws.on('message', d => { const m = JSON.parse(d); if (m.type === 'actions' && m.actions.length) ws.send(JSON.stringify({ type: 'agir', id: 1, action: 'v_lights' })); if (m.type === 'resultat') { assert.equal(m.status, 'OK'); ok(); } }));
 assert.equal(jeu.recues[0].action_name, 'v_lights');

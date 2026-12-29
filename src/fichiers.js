@@ -16,7 +16,7 @@ export const PROTO = path.join(racine, 'vendor/starcitizen-sdk/proto');
 export function lire(nom) {
   if (embarque) { try { return Buffer.from(sea.getAsset(nom)); } catch { return null; } }
   const f = path.join(racine, nom);
-  if (!f.startsWith(path.join(racine, 'public') + path.sep)) return null;
+  if (nom !== 'CHANGELOG.md' && !f.startsWith(path.join(racine, 'public') + path.sep)) return null;
   try { return fs.readFileSync(f); } catch { return null; }
 }
 
