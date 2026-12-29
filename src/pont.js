@@ -10,7 +10,7 @@ import { NOM, annoncer, cartes, principale } from './reseau.js';
 import * as windows from './windows.js';
 import { vue } from '../public/vue.js';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
 // « 192.168.1.20 » ou « nom:port ». Vide : le jeu est sur ce PC. null : saisie refusée.
 export function normaliserHote(v) {
   if (typeof v !== 'string') return null;
@@ -33,7 +33,7 @@ export async function demarrer({ ports = [80, 4710], adresseJeu = '127.0.0.1:294
     if (!hoteOk(q.headers.host)) return r.writeHead(403).end();
     let nom; try { nom = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { return r.writeHead(400).end(); }
     if (nom === '/pont.json') return r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ pont: true, version: VERSION }));
-    const f = path.posix.normalize('public/' + (nom === '/' ? 'index.html' : nom)), d = f.startsWith('public/') && !f.includes('\\') && lire(f);
+    const notes = nom === '/notes.md', f = notes ? 'CHANGELOG.md' : path.posix.normalize('public/' + (nom === '/' ? 'index.html' : nom)), d = (notes || f.startsWith('public/') && !f.includes('\\')) && lire(f);
     if (!d) return r.writeHead(404).end();
     r.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' }).end(d);
   });

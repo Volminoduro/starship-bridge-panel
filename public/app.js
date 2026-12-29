@@ -7,6 +7,7 @@ import { ICONES } from './icones.js';
 import * as R from './rappels.js';
 import { THEMES, CLES, ALERTE } from './ambiances.js';
 import { tuto } from './tuto.js';
+import { analyser } from './notes.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, ...dans) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...dans.filter(x => x != null)); return e; };
@@ -159,13 +160,13 @@ function rail() {
     const b = el('button', '', icone(TEXTES[t].icone), el('span', '', L(t)));
     if (t === onglet) b.setAttribute('aria-current', 'page');
     if ((t === 'Démarrage' && /phrase/.test(E.lien)) || (t === 'Rappels' && R.echus(rappels).length)) b.classList.add('appel');
-    b.onclick = () => { onglet = t; memoire('onglet', t); dessiner(); $('pupitre').scrollTop = 0; }; return b;
+    b.onclick = () => { onglet = t; ecranNotes = false; memoire('onglet', t); dessiner(); $('pupitre').scrollTop = 0; }; return b;
   }));
 }
 function dessiner() {
   vivants = []; document.documentElement.lang = langueActive(); rail();
   const z = $('pupitre'), y = z.scrollTop, c = categories().find(x => x.t === onglet);
-  z.replaceChildren(...(c ? [el('h2', '', L(c.t)), grille(c.k, c.t + '/', c.t)] : onglet === 'Réglages' ? pageReglages() : onglet === 'Rappels' ? pageRappels() : pageDemarrage()));
+  z.replaceChildren(...(c ? [el('h2', '', L(c.t)), grille(c.k, c.t + '/', c.t)] : onglet === 'Réglages' ? (ecranNotes ? pageNotes() : pageReglages()) : onglet === 'Rappels' ? pageRappels() : pageDemarrage()));
   z.scrollTop = y; dessinerFavoris(); entete();
 }
 function ouvrir(chemin, freres) {
@@ -268,10 +269,39 @@ function pageReglages() {
     volet('Ambiance', 'large', el('div', 'rang', ...Object.keys(THEMES.sombre).map(t => choix('palette', L(t), ambianceChoisie === t, () => { ambiance(t); dessiner(); })))));
   if (pc) v.append(volet('Appareils autorisés', '', ...(appareils.length ? appareils.map(a => el('div', 'rang', el('span', '', `${a.nom}, ${new Date(a.date).toLocaleDateString(region())}`), bt('x', L('Retirer'), () => envoyer({ type: 'oublier', id: a.id })))) : [el('p', '', L('Aucun appareil.'))])));
   if (pc && !phraseVoulue && !/phrase/.test(E.lien)) v.append(volet('Phrase secrète', '', bt('key-round', L('Phrase secrète'), () => { phraseVoulue = true; onglet = 'Démarrage'; dessiner(); })));
-  v.append(volet('Version', '', el('p', '', `Passerelle ${E.version ?? ''}`), E.maj?.erreur ? el('p', '', L('Mise à jour impossible. Télécharge la nouvelle version à la main.')) : null),
+  v.append(volet('Version', '', el('p', '', `Passerelle ${E.version ?? ''}`), el('p', '', bt('file-text', L('Notes de version'), () => voirNotes(true))), E.maj?.erreur ? el('p', '', L('Mise à jour impossible. Télécharge la nouvelle version à la main.')) : null),
     volet('Journal des commandes', 'large', journal.length ? el('div', 'journal', ...journal.map(j => el('div', '', el('time', '', j.quand.toLocaleTimeString(region())), el('span', '', `${j.nom.filter(Boolean).map(L).join(', ')} : ${L(j.texte)} (${nb(j.ms)} ms)`)))) : el('p', '', L('Aucune commande pour l’instant.'))));
   const w = el('a', '', 'api.star-citizen.wiki'); w.href = 'https://api.star-citizen.wiki';
   return [el('h2', '', L('Réglages')), v, el('p', 'note', L('Projet non officiel et indépendant. Ni approuvé ni pris en charge par Roberts Space Industries ou Cloud Imperium Games. Données des archives :'), ' ', w)];
+}
+
+// --- Notes de version
+// notes : null (à charger), 'attente', ou la liste des versions (vide : indisponibles).
+let ecranNotes = false, notes = null;
+const voirNotes = v => { ecranNotes = v; dessiner(); $('pupitre').scrollTop = 0; };
+function chargerNotes() {
+  notes = 'attente';
+  fetch('notes.md').then(r => r.ok ? r.text() : '').then(analyser).catch(() => []).then(l => {
+    notes = l.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
+    if (ecranNotes && onglet === 'Réglages') dessiner();
+  });
+}
+function blocs(liste) {
+  const z = []; let puces = null;
+  for (const { type, texte } of liste) {
+    const t = texte.replaceAll('`', '');
+    if (type !== 'point') { puces = null; z.push(el(type === 'titre' ? 'h4' : 'p', '', t)); continue; }
+    if (!puces) z.push(puces = el('ul'));
+    puces.append(el('li', '', t));
+  }
+  return z;
+}
+function pageNotes() {
+  if (!notes) chargerNotes();
+  const corps = notes === 'attente' ? [el('p', 'etat', L('Chargement…'))]
+    : !notes.length ? [el('p', 'etat', L('Notes de version indisponibles.')), bt('rotate-cw', L('Réessayer'), () => { notes = null; dessiner(); })]
+      : [el('div', 'volets notes', ...notes.map(n => volet(n.version, 'large', n.version === E.version ? el('p', 'installee', L('Version installée')) : null, ...blocs(n[langueActive()]))))];
+  return [el('div', 'rang retour', bt('arrow-left', L('Retour'), () => voirNotes(false))), el('h2', '', L('Notes de version')), ...corps];
 }
 
 // --- Cadran

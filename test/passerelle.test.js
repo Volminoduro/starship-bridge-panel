@@ -85,6 +85,14 @@ test('un autre site ou un autre nom de domaine est refusé', async t => {
   assert.equal(await code('/..%2f..%2fpackage.json'), 404); assert.equal(await code('/%5c..%5cpackage.json'), 404);
 });
 
+test('les notes de version sont servies à /notes.md seulement', async t => {
+  const p = await lancer(t, {}), base = `http://localhost:${p.port}`, r = await fetch(base + '/notes.md');
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'text/markdown; charset=utf-8');
+  assert.ok((await r.text()).includes('## ' + JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version));
+  for (const c of ['/CHANGELOG.md', '/..%2fCHANGELOG.md']) assert.equal((await fetch(base + c)).status, 404, c);
+  assert.equal(await new Promise(ok => http.get({ port: p.port, path: '/notes.md', headers: { host: 'exemple.test' } }, x => { x.resume(); ok(x.statusCode); })), 403);
+});
+
 test('passerelle.local répond sur le réseau', async t => {
   assert.ok(memeReseau('192.168.1.5', '192.168.1.200', '255.255.255.0')); assert.ok(!memeReseau('192.168.1.5', '192.168.2.5', '255.255.255.0'));
   await lancer(t, { mdns: true }); const m = mdns({ interface: cartes()[0].address, bind: '0.0.0.0' }); t.after(() => m.destroy());
@@ -134,4 +142,14 @@ test('chaque bouton a un texte anglais et une icône', () => {
   // Tutoriel : chaque texte a ses deux langues.
   const guide = fs.readFileSync(new URL('../public/tuto.js', import.meta.url), 'utf8');
   assert.ok(guide.match(/\['[^'\n]+', '[^'\n]+'\]/g).length > 50);
+});
+
+test('notes de version : lecture du CHANGELOG', async () => {
+  const { analyser } = await import('../public/notes.js');
+  const vraies = analyser(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'));
+  assert.ok(vraies.some(v => v.version === '1.0.0')); assert.ok(vraies.every(v => v.fr.length && v.en.length));
+  assert.deepEqual(analyser('# T\r\n\r\n## Non publié\r\n- ignoré\r\n\r\n## 2.0.0\r\n### Titre\r\n- point\r\ntexte\r\n\r\n### English\r\nNew.\r\n'),
+    [{ version: '2.0.0', fr: [{ type: 'titre', texte: 'Titre' }, { type: 'point', texte: 'point' }, { type: 'texte', texte: 'texte' }], en: [{ type: 'texte', texte: 'New.' }] }]);
+  const [seule] = analyser('## 1.0.0\n- a\n'); assert.deepEqual(seule.en, seule.fr);
+  assert.deepEqual(analyser(''), []);
 });
