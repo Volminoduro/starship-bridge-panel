@@ -7,4 +7,4 @@
 - Rien.
 
 ## Prochaine action
-- Aucune tâche décidée. Trier `inbox.md` ou ajouter une demande dans `todo.md`.
+- Écran des notes de version (voir `todo.md`).
